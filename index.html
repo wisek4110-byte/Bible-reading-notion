@@ -50,7 +50,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:transparent;color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 button,input,textarea{font:inherit;color:inherit}
-#app{position:relative;padding:14px 18px 16px;min-width:280px}
+#app{position:relative;padding:14px 18px 16px}
 
 /* ---------- 머리 ---------- */
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
@@ -130,8 +130,11 @@ button,input,textarea{font:inherit;color:inherit}
 .memo .who span{font:300 11px var(--sans);color:var(--memo-soft);white-space:nowrap}
 
 /* ---------- 아래 진행바 ---------- */
-.foot{display:flex;align-items:center;gap:10px;margin-top:6px;font:300 11px var(--sans);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.foot .bar{flex:0 1 360px;min-width:60px;height:3px;background:var(--bar);border-radius:2px;overflow:hidden}
+.foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;font:300 11px var(--sans);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot>span{flex:none}
+/* 폭이 줄면 막대가 먼저 짧아지고, 그래도 모자라면 장 수를 숨기고 퍼센트만 남겨요 (fitFoot) */
+.foot .bar{flex:0 1 220px;min-width:28px;height:3px;background:var(--bar);border-radius:2px;overflow:hidden}
+.foot.compact #footCnt{display:none}
 .foot .bar i{display:block;height:100%;width:0;background:var(--bar-fill);transition:width .8s}
 
 /* ---------- 장 체크 창 ---------- */
@@ -394,7 +397,7 @@ function completions(recs){
 }
 
 /* ---------- 그리기 ---------- */
-function width(){ return Math.max(240, $('main').clientWidth); }
+function width(){ return Math.max(180, $('main').clientWidth); }
 function render(){
   hideHover();
   $('tabRead').setAttribute('aria-selected',S.tab==='read'); $('tabYears').setAttribute('aria-selected',S.tab==='years');
@@ -435,6 +438,15 @@ function renderFoot(){
   $('footBar').style.width=Math.min(100,S.readCount/TOTAL*100)+'%';
   $('footPct').textContent=pct+'%';
   $('footCnt').textContent=fmt(S.readCount)+' / '+fmt(TOTAL)+'장';
+  $('foot').title=S.round+'독 '+pct+'% ('+fmt(S.readCount)+' / '+fmt(TOTAL)+'장)';
+  fitFoot();
+}
+/* 진행바 줄: 줄바꿈·잘림 없이. 막대가 56px보다 짧아져야 할 만큼 좁으면 장 수를 숨겨요 */
+function fitFoot(){
+  var f=$('foot'); if(!f.clientWidth) return;
+  f.classList.remove('compact');
+  var need=$('footRound').offsetWidth+$('footPct').offsetWidth+$('footCnt').offsetWidth+56+8*3;
+  if(need>f.clientWidth) f.classList.add('compact');
 }
 /* 저장한 뒤에는 책등만 고쳐 칠해서, 읽은 만큼 차오르는 모습이 보이게 해요 */
 function repaintProgress(){
@@ -644,7 +656,7 @@ $('tabYears').addEventListener('keydown',function(e){ if(e.key==='ArrowLeft'){ $
 
 /* 노션에서 위젯 상자 크기를 바꾸면 책장도 다시 꽂아요 */
 var lastW=0, rt=null;
-function onResize(){ var w=width(); if(Math.abs(w-lastW)<2) return; lastW=w; clearTimeout(rt); rt=setTimeout(function(){ if(S.loaded) render(); },60); }
+function onResize(){ fitFoot(); var w=width(); if(Math.abs(w-lastW)<2) return; lastW=w; clearTimeout(rt); rt=setTimeout(function(){ if(S.loaded) render(); },60); }
 if(window.ResizeObserver) new ResizeObserver(onResize).observe($('main')); else window.addEventListener('resize',onResize);
 
 /* ---------- 밝게 / 어둡게 ---------- */
@@ -660,6 +672,7 @@ S.tab=store('tab')==='years'?'years':'read';
 if(!DEMO){ var cached=store('data'), cv=store('verses'); if(cached){ apply(cached); } if(cv) S.verses=cv; }
 render();
 load();
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitFoot);
 })();
 </script>
 </body>
