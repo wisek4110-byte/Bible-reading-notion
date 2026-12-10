@@ -11,6 +11,7 @@
  *      노션에 바로 못 보냈으면 잠시 보관했다가 '노션에 다시 보내기' 때 함께 넣어요.
  *   2) 연도별 책장: 시트 '기록' 전체와 노션의 구절을 읽어 화면에 보내요.
  * - 기존 Code.gs에는 doPost가 없어서, 여기의 doPost와 겹치지 않아요. 기존 진행표(doGet)는 그대로예요.
+ * - 오늘의 말씀 위젯(bible-random-notion 저장소의 Verse.gs)을 더하면, 이 doPost가 그 함수도 받아 줘요.
  *
  * 스크립트 속성 (⚙ 프로젝트 설정 → 스크립트 속성)
  *   SHELF_KEY     (필수) 위젯 주소 끝 k= 값과 같아야 열려요. shelfSetup을 실행하면 없을 때 만들어 줘요.
@@ -31,6 +32,10 @@ function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var fns = { shelfLoad: shelfLoad, shelfVerses: shelfVerses, shelfSave: shelfSave, shelfResend: shelfResend, shelfAdvance: shelfAdvance };
+    // 오늘의 말씀 위젯(Verse.gs)을 더했으면 그 함수도 받아요
+    if (typeof VERSE_API === 'object' && VERSE_API) {
+      for (var k in VERSE_API) if (Object.prototype.hasOwnProperty.call(VERSE_API, k)) fns[k] = VERSE_API[k];
+    }
     if (!Object.prototype.hasOwnProperty.call(fns, req.fn)) throw new Error('unknown function');
     shelfCheckKey_(String(req.key || ''));
     var data = fns[req.fn].apply(null, Array.isArray(req.args) ? req.args : []);
@@ -200,9 +205,15 @@ function shelfQueuePush_(item) {
 function shelfQueueSave_(q) {
   q = q.slice(-SHELF.QUEUE_MAX);
   var s = JSON.stringify(q);
-  while (q.length && s.length > 8500) { q.shift(); s = JSON.stringify(q); }   // 스크립트 속성 한 칸은 9KB까지
+  while (q.length && shelfBytes_(s) > 8500) { q.shift(); s = JSON.stringify(q); }   // 스크립트 속성 한 칸은 9KB까지 (한글은 3바이트)
   var props = PropertiesService.getScriptProperties();
   if (q.length) props.setProperty(SHELF.QUEUE, s); else props.deleteProperty(SHELF.QUEUE);
+}
+
+function shelfBytes_(s) {
+  var n = 0;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3; }
+  return n;
 }
 
 function shelfIdToNum_() {

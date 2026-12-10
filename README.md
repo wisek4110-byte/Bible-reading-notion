@@ -24,6 +24,8 @@
 | `index.html`, `demo.js`, `config.js` | 화면 (GitHub Pages) |
 | `apps-script/Bookshelf.gs` | 기존 진행표 Apps Script 프로젝트에 **더하는** 파일 (`doPost`) |
 
+같은 Apps Script에 [오늘의 말씀 위젯](https://github.com/wisek4110-byte/bible-random-notion)의 `Verse.gs`를 더하면, 이 `doPost`가 그 함수도 받아 줘요. 기억에 남는 구절이 말씀 카드에도 돌아가며 나와요.
+
 ## 설치
 
 1. **Apps Script에 파일 더하기** — 성경읽기 기록 시트 → 확장 프로그램 → Apps Script → 파일 `+` → 스크립트 → 이름 `Bookshelf` → `apps-script/Bookshelf.gs` 내용 붙여 넣고 저장. 기존 `Code.gs`는 그대로 둬요.
