@@ -10,6 +10,7 @@
  *   1) 기억에 남는 구절: 방금 만든 노션 기록 페이지의 '기억에 남는 구절' 칸에 넣어요.
  *      노션에 바로 못 보냈으면 잠시 보관했다가 '노션에 다시 보내기' 때 함께 넣어요.
  *   2) 연도별 책장: 시트 '기록' 전체와 노션의 구절을 읽어 화면에 보내요.
+ *   3) 화면 설정(밝게/어둡게): 스크립트 속성 SHELF_PREFS에 저장해서, 어느 기기·브라우저(시크릿 창 포함)에서 열어도 같아요.
  * - 기존 Code.gs에는 doPost가 없어서, 여기의 doPost와 겹치지 않아요. 기존 진행표(doGet)는 그대로예요.
  * - 오늘의 말씀 위젯(bible-random-notion 저장소의 Verse.gs)을 더하면, 이 doPost가 그 함수도 받아 줘요.
  *
@@ -22,7 +23,9 @@ var SHELF = {
   PAGE: 'https://wisek4110-byte.github.io/Bible-reading-notion/',
   VERSE_PROP: '기억에 남는 구절',   // 노션 읽기 기록의 텍스트 칸
   QUEUE: 'SHELF_VERSE_QUEUE',        // 노션에 아직 못 넣은 구절 (스크립트 속성)
-  QUEUE_MAX: 40
+  QUEUE_MAX: 40,
+  PREFS: 'SHELF_PREFS',              // 화면 설정 (스크립트 속성)
+  THEMES: ['auto', 'light', 'dark']
 };
 
 /* ------------------------------------------------------------ 웹 앱 (JSON) */
@@ -31,7 +34,7 @@ var SHELF = {
 function doPost(e) {
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    var fns = { shelfLoad: shelfLoad, shelfVerses: shelfVerses, shelfSave: shelfSave, shelfResend: shelfResend, shelfAdvance: shelfAdvance };
+    var fns = { shelfLoad: shelfLoad, shelfVerses: shelfVerses, shelfSave: shelfSave, shelfResend: shelfResend, shelfAdvance: shelfAdvance, shelfPrefs: shelfPrefs };
     // 오늘의 말씀 위젯(Verse.gs)을 더했으면 그 함수도 받아요
     if (typeof VERSE_API === 'object' && VERSE_API) {
       for (var k in VERSE_API) if (Object.prototype.hasOwnProperty.call(VERSE_API, k)) fns[k] = VERSE_API[k];
@@ -60,7 +63,28 @@ function shelfCheckKey_(key) {
 /** 책장을 처음 열 때: 이번 회독 상태 + 시트 기록 전체 (연도별 책장 계산용) */
 function shelfLoad() {
   ensureSheets_();
-  return shelfPayload_({});
+  return shelfPayload_({ prefs: shelfPrefs_() });
+}
+
+/**
+ * 화면 설정 저장 (지금은 theme: 'auto' | 'light' | 'dark')
+ * 기기마다가 아니라 이 스크립트에 한 벌만 두어서, 어디서 열어도 같은 설정으로 보여요.
+ */
+function shelfPrefs(p) {
+  var cur = shelfPrefs_();
+  p = p && typeof p === 'object' ? p : {};
+  if (p.theme !== undefined) {
+    if (SHELF.THEMES.indexOf(String(p.theme)) === -1) throw new Error('알 수 없는 화면 설정이에요: ' + p.theme);
+    cur.theme = String(p.theme);
+  }
+  PropertiesService.getScriptProperties().setProperty(SHELF.PREFS, JSON.stringify(cur));
+  return cur;
+}
+
+function shelfPrefs_() {
+  var o = {};
+  try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty(SHELF.PREFS) || '{}') || {}; } catch (e) { o = {}; }
+  return { theme: SHELF.THEMES.indexOf(o.theme) >= 0 ? o.theme : 'auto' };
 }
 
 /**
@@ -255,6 +279,7 @@ function shelfSetup() {
     }
   }
   Logger.log('보관 중인 구절: ' + shelfQueue_().length + '개');
+  Logger.log('화면 설정: ' + JSON.stringify(shelfPrefs_()));
   var url = '';
   try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
   var m = url.match(/\/macros\/s\/([^/]+)\/exec/);

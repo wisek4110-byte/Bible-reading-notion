@@ -64,6 +64,7 @@ window.SHELF_DEMO = (function () {
       return wait(payload({ notion: { ok: true, sent: list.length }, counted: date >= start, verse: vs && vs.length ? 'saved' : undefined }), 700);
     },
     shelfResend: function () { return wait(payload({ notion: { ok: true, sent: 0 } })); },
-    shelfAdvance: function () { round++; start = today; return wait(payload({ notion: { ok: true } })); }
+    shelfAdvance: function () { round++; start = today; return wait(payload({ notion: { ok: true } })); },
+    shelfPrefs: function (p) { return wait({ theme: (p && p.theme) || 'auto' }, 200); }
   };
 })();

@@ -5,13 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bible Shelf</title>
 <script>
-/* 밝게/어둡게: ?theme=light|dark, 또는 위젯의 ◐ 버튼(이 기기에 기억), 아니면 기기 설정을 따라요 */
+/* 밝게/어둡게: ?theme=light|dark 가 있으면 그것, 없으면 Apps Script에 저장한 설정(어느 기기에서나 같음).
+   이 기기의 localStorage는 불러오기 전 깜빡임을 막는 임시 사본일 뿐이에요. */
 (function(){
-  var q=(location.search.match(/[?&]theme=(light|dark|auto)/)||[])[1], saved=null;
+  var q=(location.search.match(/[?&]theme=(light|dark|auto)/)||[])[1], saved=null, touched=false;
   try{ saved=localStorage.getItem('shelf-theme'); }catch(e){}
   var mode=q||saved||'auto', mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
   function apply(){ var dark=mode==='dark'||(mode==='auto'&&mq&&mq.matches); document.documentElement.setAttribute('data-theme',dark?'dark':'light'); }
-  window.SHELF_THEME={ get:function(){ return mode; }, set:function(m){ mode=m; try{ localStorage.setItem('shelf-theme',m); }catch(e){} apply(); } };
+  function keep(){ try{ localStorage.setItem('shelf-theme',mode); }catch(e){} }
+  window.SHELF_THEME={
+    get:function(){ return mode; },
+    set:function(m){ mode=m; touched=true; keep(); apply(); },
+    /* 서버에 저장된 설정이 오면 맞춰요. 주소에 theme= 가 있거나, 불러오는 사이에 버튼을 눌렀으면 그대로 둬요 */
+    server:function(m){ if(q||touched||!/^(auto|light|dark)$/.test(m||'')||m===mode) return false; mode=m; keep(); apply(); return true; }
+  };
   if(mq){ var on=function(){ if(mode==='auto') apply(); }; if(mq.addEventListener) mq.addEventListener('change',on); else if(mq.addListener) mq.addListener(on); }
   apply();
 })();
@@ -617,6 +624,7 @@ function load(){
   $('refreshBtn').classList.add('spin');
   return call('shelfLoad').then(function(d){
     apply(d); store('data',d); render(); loadVerses();
+    if(d.prefs&&SHELF_THEME.server(d.prefs.theme)) showTheme();
   }).catch(function(err){
     S.err='기록을 불러오지 못했어요. '+friendly(err); render();
   }).then(function(){ S.loading=false; $('refreshBtn').classList.remove('spin'); });
@@ -660,12 +668,21 @@ function onResize(){ fitFoot(); var w=width(); if(Math.abs(w-lastW)<2) return; l
 if(window.ResizeObserver) new ResizeObserver(onResize).observe($('main')); else window.addEventListener('resize',onResize);
 
 /* ---------- 밝게 / 어둡게 ---------- */
-(function(){
-  var order=['auto','light','dark'], icon={auto:'◐',light:'☀',dark:'☾'}, name={auto:'자동 (기기 설정 따라)',light:'밝게',dark:'어둡게'}, b=$('themeBtn');
-  function show(){ var m=SHELF_THEME.get(); b.textContent=icon[m]; b.title='화면: '+name[m]+' · 눌러서 바꾸기'; }
-  b.onclick=function(){ var m=order[(order.indexOf(SHELF_THEME.get())+1)%order.length]; SHELF_THEME.set(m); show(); toast('화면: '+name[m]); };
-  show();
-})();
+var THEME_NAME={auto:'자동 (기기 설정 따라)',light:'밝게',dark:'어둡게'};
+function showTheme(){ var m=SHELF_THEME.get(), b=$('themeBtn'); b.textContent={auto:'◐',light:'☀',dark:'☾'}[m]; b.title='화면: '+THEME_NAME[m]+' · 눌러서 바꾸기'; }
+$('themeBtn').onclick=function(){
+  var order=['auto','light','dark'], m=order[(order.indexOf(SHELF_THEME.get())+1)%order.length];
+  SHELF_THEME.set(m); showTheme(); toast('화면: '+THEME_NAME[m]);
+  if(DEMO) return;
+  // 어느 기기에서 열어도 같도록 Apps Script에 저장 (마지막으로 누른 것만 보내요)
+  clearTimeout(showTheme._t);
+  showTheme._t=setTimeout(function(){
+    call('shelfPrefs',{ theme:SHELF_THEME.get() }).catch(function(err){
+      toast('화면 설정을 저장하지 못해서 이 기기에서만 바뀌었어요. ('+friendly(err)+')',6000);
+    });
+  },700);
+};
+showTheme();
 
 /* ---------- 시작 ---------- */
 S.tab=store('tab')==='years'?'years':'read';
